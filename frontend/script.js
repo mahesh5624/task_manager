@@ -69,7 +69,7 @@ async function loadUsers(){
   });
 }
 
-// CREATE TASK
+// CREATE TASK (WITH FILE)
 async function createTask(){
   if(!title.value){
     alert("Enter task");
@@ -81,17 +81,20 @@ async function createTask(){
     return;
   }
 
+  let formData = new FormData();
+  formData.append("title", title.value);
+  formData.append("assigned_to", assignUser.value);
+
+  if(taskFile.files[0]){
+    formData.append("file", taskFile.files[0]);
+  }
+
   await fetch(API+"/tasks", {
     method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({
-      title:title.value,
-      assigned_to:assignUser.value
-    })
+    body: formData
   });
 
   alert("Task Assigned");
-
   title.value = "";
 
   loadTasks();
@@ -124,33 +127,56 @@ async function loadTasks(){
       " | Assigned to: " + (u ? u.name : "") +
       " | Status: " + t.status;
 
+    // DOWNLOAD TASK FILE
+    if(t.task_file){
+      let link = document.createElement("a");
+      link.href = API + "/download/" + t.task_file;
+      link.innerText = " Download Task File";
+      link.target = "_blank";
+      li.appendChild(link);
+    }
+
+    // MEMBER SUBMIT
     if(role === "member" && t.status === "pending"){
+      let input = document.createElement("input");
+      input.type = "file";
+
       let btn = document.createElement("button");
       btn.innerText = "Submit";
 
       btn.onclick = async ()=>{
+        let formData = new FormData();
+        formData.append("status", "submitted");
+
+        if(input.files[0]){
+          formData.append("file", input.files[0]);
+        }
+
         await fetch(API+"/tasks/"+t._id, {
           method:"PUT",
-          headers:{"Content-Type":"application/json"},
-          body: JSON.stringify({ status:"submitted" })
+          body: formData
         });
 
         loadTasks();
         loadDashboard();
       };
 
+      li.appendChild(input);
       li.appendChild(btn);
     }
 
+    // ADMIN APPROVE
     if(role === "admin" && t.status === "submitted"){
       let btn = document.createElement("button");
       btn.innerText = "Approve";
 
       btn.onclick = async ()=>{
+        let formData = new FormData();
+        formData.append("status", "done");
+
         await fetch(API+"/tasks/"+t._id, {
           method:"PUT",
-          headers:{"Content-Type":"application/json"},
-          body: JSON.stringify({ status:"done" })
+          body: formData
         });
 
         loadTasks();
